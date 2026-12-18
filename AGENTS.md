@@ -9,8 +9,10 @@ sur le même modèle que `~/dev/alex/backpack`.
 - **Clic droit** : choix de la caméra (dès qu'il y en a plusieurs, iPhone compris), grille de
   cadrage en tiers, ouverture à la connexion.
 - **Rien n'est enregistré** : pas de photo, pas de fichier, juste l'aperçu.
-- **L'icône** est dessinée à chaque construction par `Tools/make-icon.swift`, dans le style de
-  celle de Backpack.
+- **L'icône** est dessinée à chaque construction par `Tools/make-icon/main.swift`, avec le
+  même miroir à main que la barre des menus (`Sources/HandMirror.swift`), dans le style de
+  celle de Backpack. Le reflet suit la convention de Lucide (`mirror-round`) : deux traits
+  obliques séparés, un court près du bord et un long au milieu.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance). La signature ad hoc change à chaque construction :
   macOS peut redemander l'accès à la caméra après une mise à jour.

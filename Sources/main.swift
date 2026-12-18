@@ -66,8 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "person.crop.square", accessibilityDescription: "Mirror")
-            image?.isTemplate = true
+            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+                HandMirror.draw(in: rect, color: .black)
+                return true
+            }
+            image.isTemplate = true
+            image.accessibilityDescription = "Mirror"
             button.image = image
             button.toolTip = "Mirror : clic pour se voir, clic droit pour les réglages"
             button.target = self

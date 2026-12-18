@@ -1,4 +1,4 @@
-// Dessine l'icône de Mirror (le symbole cadrage bleu sur un fond clair) et écrit un iconset
+// Dessine l'icône de Mirror (le miroir à main bleu de Sources/HandMirror.swift sur un fond clair) et écrit un iconset
 // complet dans le dossier passé en argument, pour iconutil.
 import AppKit
 
@@ -32,13 +32,9 @@ func render(_ pixels: Int) -> Data {
         ending: NSColor(srgbRed: 222 / 255, green: 226 / 255, blue: 235 / 255, alpha: 1))!
         .draw(in: shape, angle: -90)
 
-    let config = NSImage.SymbolConfiguration(pointSize: 420, weight: .medium)
-        .applying(.init(paletteColors: [NSColor(srgbRed: 70 / 255, green: 80 / 255, blue: 200 / 255, alpha: 1)]))
-    let symbol = NSImage(systemSymbolName: "person.fill.viewfinder", accessibilityDescription: nil)!
-        .withSymbolConfiguration(config)!
-    let size = symbol.size
-    symbol.draw(in: NSRect(x: 512 - size.width / 2, y: 512 - size.height / 2,
-                           width: size.width, height: size.height))
+    HandMirror.draw(
+        in: NSRect(x: 212, y: 212, width: 600, height: 600),
+        color: NSColor(srgbRed: 70 / 255, green: 80 / 255, blue: 200 / 255, alpha: 1), lineWidth: 1.7)
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }

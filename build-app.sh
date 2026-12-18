@@ -8,9 +8,11 @@ CONTENTS="$APP/Contents"
 
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
-swiftc -swift-version 5 -O -o "$CONTENTS/MacOS/Mirror" Sources/main.swift
+swiftc -swift-version 5 -O -o "$CONTENTS/MacOS/Mirror" Sources/main.swift Sources/HandMirror.swift
 rm -rf build/AppIcon.iconset
-swift Tools/make-icon.swift build/AppIcon.iconset
+# Le générateur partage le dessin du miroir avec l'app, d'où une compilation plutôt que `swift`.
+swiftc -swift-version 5 -o build/make-icon Tools/make-icon/main.swift Sources/HandMirror.swift
+build/make-icon build/AppIcon.iconset
 iconutil -c icns -o "$CONTENTS/Resources/AppIcon.icns" build/AppIcon.iconset
 
 cat > "$CONTENTS/Info.plist" <<'PLIST'
