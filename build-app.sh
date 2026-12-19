@@ -33,7 +33,8 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 
-codesign --force --sign - "$APP"
+# Exigence fixée sur l'identifiant : l'accès caméra survit aux recompilations.
+codesign --force --sign - --identifier local.mirror -r='designated => identifier "local.mirror"' "$APP"
 echo "$APP prête"
 
 if [[ "$1" == "--install" ]]; then

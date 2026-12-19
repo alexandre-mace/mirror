@@ -14,5 +14,6 @@ sur le même modèle que `~/dev/alex/backpack`.
   celle de Backpack. Le reflet suit la convention de Lucide (`mirror-round`) : deux traits
   obliques séparés, un court près du bord et un long au milieu.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
-  (copie dans `/Applications` et relance). La signature ad hoc change à chaque construction :
-  macOS peut redemander l'accès à la caméra après une mise à jour.
+  (copie dans `/Applications` et relance). La signature ad hoc fixe
+  son exigence sur l'identifiant `local.mirror` : sans elle, l'exigence suit le hash du binaire
+  et macOS redemande l'accès à la caméra à chaque construction.
