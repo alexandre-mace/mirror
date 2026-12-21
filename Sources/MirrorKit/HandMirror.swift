@@ -3,8 +3,8 @@ import AppKit
 /// Miroir à main tracé dans un carré de 18 pt, au trait comme les bibliothèques d'icônes :
 /// un ovale, un manche, et le reflet en deux traits obliques parallèles, un court près du bord
 /// et un long au milieu, séparés (la convention de l'icône « mirror-round » de Lucide).
-enum HandMirror {
-    static func draw(in rect: NSRect, color: NSColor, lineWidth: CGFloat = 1.5) {
+public enum HandMirror {
+    public static func draw(in rect: NSRect, color: NSColor, lineWidth: CGFloat = 1.5) {
         let s = rect.width / 18
         func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
         func line(_ a: NSPoint, _ b: NSPoint, _ width: CGFloat) {

@@ -1,9 +1,9 @@
 // Mirror : un miroir caméra dans la barre des menus, pour vérifier sa tête et son cadrage avant
 // une réunion. Un clic ouvre l'image de la caméra, en miroir, sous l'icône ; un autre clic, Échap
 // ou un clic ailleurs la referme et coupe la caméra. Aucune photo, aucun enregistrement.
+// Le module sert l'app autonome et l'app Tray, qui regroupe les outils sous une seule icône.
 import AppKit
 import AVFoundation
-import ServiceManagement
 
 let previewWidth: CGFloat = 400
 let selectedCameraKey = "selectedCameraID"
@@ -47,57 +47,42 @@ final class PreviewView: NSView {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
-    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+/// L'outil, sans élément de barre des menus : l'app qui l'accueille lui donne le bouton sous
+/// lequel ouvrir l'aperçu (`anchor`) et ajoute ses entrées à son menu.
+public final class MirrorTool: NSObject, NSPopoverDelegate {
+    /// Le bouton de la barre des menus sous lequel l'aperçu s'ouvre.
+    public weak var anchor: NSStatusBarButton?
     private let session = AVCaptureSession()
     private let popover = NSPopover()
     private var previewView: PreviewView!
     private var currentInput: AVCaptureDeviceInput?
     private let sessionQueue = DispatchQueue(label: "mirror.session")
+    /// Le domaine de l'app autonome, pour que la caméra choisie et la grille soient les mêmes dans les deux apps.
+    private let defaults = UserDefaults(suiteName: "local.mirror") ?? .standard
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    public override init() {
+        super.init()
         previewView = PreviewView(session: session)
-        previewView.showGrid = UserDefaults.standard.bool(forKey: gridKey)
+        previewView.showGrid = defaults.bool(forKey: gridKey)
         let controller = NSViewController()
         controller.view = previewView
         popover.contentViewController = controller
         popover.contentSize = previewView.frame.size
         popover.behavior = .transient
         popover.delegate = self
-
-        if let button = statusItem.button {
-            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-                HandMirror.draw(in: rect, color: .black)
-                return true
-            }
-            image.isTemplate = true
-            image.accessibilityDescription = "Mirror"
-            button.image = image
-            button.toolTip = "Mirror : clic pour se voir, clic droit pour les réglages"
-            button.target = self
-            button.action = #selector(statusClicked)
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        }
     }
 
     // MARK: - Ouverture et fermeture
 
-    @objc private func statusClicked() {
-        let event = NSApp.currentEvent
-        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
-            showSettingsMenu()
-        } else if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            open()
-        }
+    public func togglePreview() {
+        if popover.isShown { popover.performClose(nil) } else { open() }
     }
 
     private func open() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             startCamera()
-            if let button = statusItem.button {
+            if let button = anchor {
                 popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
                 NSApp.activate(ignoringOtherApps: true)
             }
@@ -110,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    func popoverDidClose(_ notification: Notification) {
+    public func popoverDidClose(_ notification: Notification) {
         // La caméra ne reste jamais allumée quand le miroir est fermé.
         sessionQueue.async { self.session.stopRunning() }
     }
@@ -126,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func preferredCamera() -> AVCaptureDevice? {
         let all = cameras()
-        if let id = UserDefaults.standard.string(forKey: selectedCameraKey),
+        if let id = defaults.string(forKey: selectedCameraKey),
            let saved = all.first(where: { $0.uniqueID == id }) { return saved }
         return all.first(where: { $0.deviceType == .builtInWideAngleCamera }) ?? all.first
     }
@@ -152,37 +137,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    // MARK: - Réglages (clic droit)
+    // MARK: - Menu
 
-    private func showSettingsMenu() {
-        let menu = NSMenu()
+    /// L'entrée qui ouvre l'aperçu, pour une app où un clic sur l'icône ouvre un menu.
+    public func openItem() -> NSMenuItem {
+        item("Se voir", #selector(openClicked))
+    }
+
+    /// Le choix de la caméra (dès qu'il y en a plusieurs, iPhone compris) et la grille de cadrage.
+    public func settingsItems() -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
         let current = preferredCamera()?.uniqueID
         let all = cameras()
         if all.count > 1 {
             let header = NSMenuItem(title: "Caméra", action: nil, keyEquivalent: "")
             header.isEnabled = false
-            menu.addItem(header)
+            items.append(header)
             for device in all {
                 let entry = item(device.localizedName, #selector(cameraChosen(_:)))
                 entry.representedObject = device.uniqueID
                 entry.state = device.uniqueID == current ? .on : .off
                 entry.indentationLevel = 1
-                menu.addItem(entry)
+                items.append(entry)
             }
-            menu.addItem(.separator())
         }
         let grid = item("Grille de cadrage", #selector(toggleGrid))
         grid.state = previewView.showGrid ? .on : .off
-        menu.addItem(grid)
-        let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
-        menu.addItem(.separator())
-        menu.addItem(item("Quitter Mirror", #selector(quitClicked)))
-
-        statusItem.menu = menu
-        statusItem.button?.performClick(nil)
-        statusItem.menu = nil
+        items.append(grid)
+        return items
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -191,34 +173,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return entry
     }
 
+    @objc private func openClicked() {
+        // Le menu doit avoir fini de se refermer avant que l'aperçu s'ouvre sous le même bouton.
+        DispatchQueue.main.async { self.open() }
+    }
+
     @objc private func cameraChosen(_ sender: NSMenuItem) {
-        UserDefaults.standard.set(sender.representedObject as? String, forKey: selectedCameraKey)
+        defaults.set(sender.representedObject as? String, forKey: selectedCameraKey)
         if popover.isShown { startCamera() }
     }
 
     @objc private func toggleGrid() {
         previewView.showGrid.toggle()
-        UserDefaults.standard.set(previewView.showGrid, forKey: gridKey)
+        defaults.set(previewView.showGrid, forKey: gridKey)
     }
-
-    @objc private func toggleLoginItem() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled { try service.unregister() } else { try service.register() }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Impossible de changer l'ouverture à la connexion"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-    }
-
-    @objc private func quitClicked() { NSApp.terminate(nil) }
 
     private func showCameraDeniedAlert() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Mirror n'a pas accès à la caméra"
+        alert.messageText = "Pas d'accès à la caméra"
         alert.informativeText = "Autorise-la dans Réglages Système > Confidentialité et sécurité > Caméra."
         alert.addButton(withTitle: "Ouvrir les réglages")
         alert.addButton(withTitle: "Annuler")
@@ -228,9 +201,3 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 }
-
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
