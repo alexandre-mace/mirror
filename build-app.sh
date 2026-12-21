@@ -30,7 +30,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
 <key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra pour te voir avant une réunion. Rien n'est enregistré.</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>14.4</string>
 </dict></plist>
 PLIST
 

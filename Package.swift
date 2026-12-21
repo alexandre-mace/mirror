@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "mirror",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("14.4")],
     products: [
         .library(name: "MirrorKit", targets: ["MirrorKit"]),
         .executable(name: "Mirror", targets: ["Mirror"]),

@@ -141,28 +141,39 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
 
     /// L'entrée qui ouvre l'aperçu, pour une app où un clic sur l'icône ouvre un menu.
     public func openItem() -> NSMenuItem {
-        item("Se voir", #selector(openClicked))
+        let entry = item("Se voir", #selector(openClicked))
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            HandMirror.draw(in: rect, color: .black)
+            return true
+        }
+        image.isTemplate = true
+        entry.image = image
+        entry.subtitle = preferredCamera()?.localizedName
+        return entry
     }
 
-    /// Le choix de la caméra (dès qu'il y en a plusieurs, iPhone compris) et la grille de cadrage.
+    /// Le choix de la caméra en sous-menu (dès qu'il y en a plusieurs, iPhone compris), et la
+    /// grille de cadrage.
     public func settingsItems() -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         let current = preferredCamera()?.uniqueID
         let all = cameras()
         if all.count > 1 {
-            let header = NSMenuItem(title: "Caméra", action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            items.append(header)
+            let choice = NSMenuItem(title: "Caméra", action: nil, keyEquivalent: "")
+            choice.image = NSImage(systemSymbolName: "camera", accessibilityDescription: nil)
+            let submenu = NSMenu()
             for device in all {
                 let entry = item(device.localizedName, #selector(cameraChosen(_:)))
                 entry.representedObject = device.uniqueID
                 entry.state = device.uniqueID == current ? .on : .off
-                entry.indentationLevel = 1
-                items.append(entry)
+                submenu.addItem(entry)
             }
+            choice.submenu = submenu
+            items.append(choice)
         }
         let grid = item("Grille de cadrage", #selector(toggleGrid))
         grid.state = previewView.showGrid ? .on : .off
+        grid.image = NSImage(systemSymbolName: "grid", accessibilityDescription: nil)
         items.append(grid)
         return items
     }
