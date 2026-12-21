@@ -142,14 +142,26 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
     /// L'entrée qui ouvre l'aperçu, pour une app où un clic sur l'icône ouvre un menu.
     public func openItem() -> NSMenuItem {
         let entry = item("Se voir", #selector(openClicked))
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+        entry.image = MirrorTool.icon(size: 16)
+        entry.subtitle = cameraName
+        return entry
+    }
+
+    public var cameraName: String? { preferredCamera()?.localizedName }
+
+    /// Le miroir à main, en image modèle.
+    public static func icon(size: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             HandMirror.draw(in: rect, color: .black)
             return true
         }
         image.isTemplate = true
-        entry.image = image
-        entry.subtitle = preferredCamera()?.localizedName
-        return entry
+        return image
+    }
+
+    /// Ouvre l'aperçu une fois le menu refermé, sous `anchor`.
+    public func openAfterMenu() {
+        DispatchQueue.main.async { self.open() }
     }
 
     /// Le choix de la caméra en sous-menu (dès qu'il y en a plusieurs, iPhone compris), et la
@@ -184,10 +196,7 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
         return entry
     }
 
-    @objc private func openClicked() {
-        // Le menu doit avoir fini de se refermer avant que l'aperçu s'ouvre sous le même bouton.
-        DispatchQueue.main.async { self.open() }
-    }
+    @objc private func openClicked() { openAfterMenu() }
 
     @objc private func cameraChosen(_ sender: NSMenuItem) {
         defaults.set(sender.representedObject as? String, forKey: selectedCameraKey)
