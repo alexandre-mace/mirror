@@ -52,6 +52,8 @@ final class PreviewView: NSView {
 public final class MirrorTool: NSObject, NSPopoverDelegate {
     /// Le bouton de la barre des menus sous lequel l'aperçu s'ouvre.
     public weak var anchor: NSStatusBarButton?
+    /// Appelé quand une autre caméra est choisie.
+    public var onCameraChange: (() -> Void)?
     private let session = AVCaptureSession()
     private let popover = NSPopover()
     private var previewView: PreviewView!
@@ -149,6 +151,9 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
 
     public var cameraName: String? { preferredCamera()?.localizedName }
 
+    /// Pour que Tray donne la même caméra à ses autres outils.
+    public var cameraID: String? { preferredCamera()?.uniqueID }
+
     /// Le miroir à main, en image modèle.
     public static func icon(size: CGFloat) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
@@ -201,6 +206,7 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
     @objc private func cameraChosen(_ sender: NSMenuItem) {
         defaults.set(sender.representedObject as? String, forKey: selectedCameraKey)
         if popover.isShown { startCamera() }
+        onCameraChange?()
     }
 
     @objc private func toggleGrid() {
