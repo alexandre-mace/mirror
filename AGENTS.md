@@ -11,11 +11,11 @@ regroupe avec les autres sous une seule icône.
   cadrage en tiers, ouverture à la connexion.
 - **Rien n'est enregistré** : pas de photo, pas de fichier, juste l'aperçu.
 - **L'icône** est dessinée à chaque construction par `Tools/make-icon/main.swift`, avec le
-  même miroir à main que la barre des menus (`Sources/MirrorKit/HandMirror.swift`), dans le style de
+  même miroir à main que la barre des menus (`Sources/MirrorKit/HandMirror.swift`, lié dans
+  `Tools/make-icon/`), dans le style de
   celle de Backpack. Le reflet suit la convention de Lucide (`mirror-round`) : deux traits
   obliques séparés, un court près du bord et un long au milieu.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance). Un changement du module se publie dans Tray en
-  reconstruisant Tray. La signature ad hoc fixe
-  son exigence sur l'identifiant `local.mirror` : sans elle, l'exigence suit le hash du binaire
-  et macOS redemande l'accès à la caméra à chaque construction.
+  reconstruisant Tray. Sans certificat de signature dans
+  le trousseau, macOS redemande l'accès à la caméra à chaque construction.

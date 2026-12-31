@@ -1,47 +1,65 @@
 #!/bin/zsh
-# Assemble Mirror.app à partir de Sources/main.swift, signée en local (ad hoc).
-# --install la copie dans /Applications et la relance.
-set -e
+# Builds the app of this repository into build/, signed on this Mac. Everything that depends on
+# the app is in Info.plist (name, identifier, usage descriptions) and Tools/make-icon: this file
+# is the same in every app, copied from dev-standards (macos-menu-bar/template/), and is changed
+# there first.
+#
+#   ./build-app.sh             build/<App>.app
+#   ./build-app.sh --install   then copies it into /Applications and relaunches it
+#
+# SIGNING_CERTIFICATE: the SHA-1 of the certificate to sign with, "-" for an ad hoc signature.
+# By default, the only code signing certificate of the keychain, ad hoc when there is none.
+set -eu
 cd -- "${0:A:h}"
-APP="build/Mirror.app"
-CONTENTS="$APP/Contents"
 
-rm -rf "$APP"
-mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
-swift build -c release --product Mirror
-cp .build/release/Mirror "$CONTENTS/MacOS/Mirror"
-rm -rf build/AppIcon.iconset
-# Le générateur partage le dessin du miroir avec l'app, d'où une compilation plutôt que `swift`.
-swiftc -swift-version 5 -o build/make-icon Tools/make-icon/main.swift Sources/MirrorKit/HandMirror.swift
+REFERENCE="../../dev-standards/macos-menu-bar/template/build-app.sh"
+if [[ -f "$REFERENCE" ]] && ! cmp -s "$REFERENCE" build-app.sh; then
+  echo "Attention : build-app.sh diffère du modèle commun ($REFERENCE)" >&2
+fi
+
+NAME="$(plutil -extract CFBundleExecutable raw Info.plist)"
+ID="$(plutil -extract CFBundleIdentifier raw Info.plist)"
+APP="build/$NAME.app"
+
+CERTIFICATE="${SIGNING_CERTIFICATE:-}"
+if [[ -z "$CERTIFICATE" ]]; then
+  FOUND=(${(f)"$(security find-identity -p codesigning | awk '$1 ~ /^[0-9]+\)$/ {print $2}' | sort -u)"})
+  if (( $#FOUND > 1 )) && [[ "${1:-}" == "--install" ]]; then
+    echo "Plusieurs certificats de signature : choisir avec SIGNING_CERTIFICATE=<SHA-1> (security find-identity -p codesigning)" >&2
+    exit 1
+  fi
+  (( $#FOUND == 1 )) && CERTIFICATE="$FOUND[1]" || CERTIFICATE="-"
+fi
+
+rm -rf "$APP" build/AppIcon.iconset
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# SwiftPM never removes the bundle of a renamed or dropped module, but writes back the current ones.
+rm -rf .build/release/*.bundle(N)
+swift build -c release --product "$NAME"
+cp ".build/release/$NAME" "$APP/Contents/MacOS/"
+cp Info.plist "$APP/Contents/"
+# The resources of the modules, those of the dependencies included.
+for BUNDLE in .build/release/*.bundle(N); do cp -R "$BUNDLE" "$APP/Contents/Resources/"; done
+# One file, or a folder when the icon shares its drawing with the app.
+swiftc -swift-version 5 -o build/make-icon Tools/make-icon.swift(N) Tools/make-icon/*.swift(N)
 build/make-icon build/AppIcon.iconset
-iconutil -c icns -o "$CONTENTS/Resources/AppIcon.icns" build/AppIcon.iconset
+iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
 
-cat > "$CONTENTS/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleName</key><string>Mirror</string>
-<key>CFBundleDisplayName</key><string>Mirror</string>
-<key>CFBundleIdentifier</key><string>local.mirror</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleExecutable</key><string>Mirror</string>
-<key>CFBundleIconFile</key><string>AppIcon</string>
-<key>LSUIElement</key><true/>
-<key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra pour te voir avant une réunion. Rien n'est enregistré.</string>
-<key>LSMinimumSystemVersion</key><string>14.4</string>
-</dict></plist>
-PLIST
+# macOS attaches a permission to the designated requirement. On the certificate, it holds from one
+# build to the next; ad hoc, it is tied to this very build.
+if [[ "$CERTIFICATE" == "-" ]]; then
+  codesign --force --sign - --identifier "$ID" "$APP"
+  echo "$APP prête, signée ad hoc : les autorisations macOS seront à redonner à chaque construction"
+else
+  codesign --force --sign "$CERTIFICATE" --identifier "$ID" \
+    -r="designated => identifier \"$ID\" and certificate leaf = H\"$CERTIFICATE\"" "$APP"
+  echo "$APP prête, signée avec le certificat $CERTIFICATE"
+fi
 
-# Exigence fixée sur l'identifiant : l'accès caméra survit aux recompilations.
-codesign --force --sign - --identifier local.mirror -r='designated => identifier "local.mirror"' "$APP"
-echo "$APP prête"
-
-if [[ "$1" == "--install" ]]; then
-  pkill -x Mirror && sleep 1 || true
-  rm -rf /Applications/Mirror.app
+if [[ "${1:-}" == "--install" ]]; then
+  pkill -x "$NAME" && sleep 1 || true
+  rm -rf "/Applications/$NAME.app"
   cp -R "$APP" /Applications/
-  open /Applications/Mirror.app
+  open "/Applications/$NAME.app"
   echo "Installée dans /Applications et lancée"
 fi
