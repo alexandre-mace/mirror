@@ -171,28 +171,31 @@ public final class MirrorTool: NSObject, NSPopoverDelegate {
 
     /// Le choix de la caméra en sous-menu (dès qu'il y en a plusieurs, iPhone compris), et la
     /// grille de cadrage.
-    public func settingsItems() -> [NSMenuItem] {
-        var items: [NSMenuItem] = []
+    public func settingsItems() -> [NSMenuItem] { [cameraItem(), gridItem()].compactMap { $0 } }
+
+    /// Le choix de la caméra, absent quand il n'y en a qu'une.
+    public func cameraItem() -> NSMenuItem? {
         let current = preferredCamera()?.uniqueID
         let all = cameras()
-        if all.count > 1 {
-            let choice = NSMenuItem(title: "Caméra", action: nil, keyEquivalent: "")
-            choice.image = NSImage(systemSymbolName: "camera", accessibilityDescription: nil)
-            let submenu = NSMenu()
-            for device in all {
-                let entry = item(device.localizedName, #selector(cameraChosen(_:)))
-                entry.representedObject = device.uniqueID
-                entry.state = device.uniqueID == current ? .on : .off
-                submenu.addItem(entry)
-            }
-            choice.submenu = submenu
-            items.append(choice)
+        guard all.count > 1 else { return nil }
+        let choice = NSMenuItem(title: "Caméra", action: nil, keyEquivalent: "")
+        choice.image = NSImage(systemSymbolName: "camera", accessibilityDescription: nil)
+        let submenu = NSMenu()
+        for device in all {
+            let entry = item(device.localizedName, #selector(cameraChosen(_:)))
+            entry.representedObject = device.uniqueID
+            entry.state = device.uniqueID == current ? .on : .off
+            submenu.addItem(entry)
         }
+        choice.submenu = submenu
+        return choice
+    }
+
+    public func gridItem() -> NSMenuItem {
         let grid = item("Grille de cadrage", #selector(toggleGrid))
         grid.state = previewView.showGrid ? .on : .off
         grid.image = NSImage(systemSymbolName: "grid", accessibilityDescription: nil)
-        items.append(grid)
-        return items
+        return grid
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
